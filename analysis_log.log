@@ -1,0 +1,1714 @@
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/jeffreyfang/Desktop/ASMHI/Multi-level and Longitudinal Modelling/Assessment/Assignment_clean.log
+  log type:  text
+ opened on:  17 Apr 2026, 14:05:17
+
+. 
+. 
+. *Clear existing data, then load the Dataset
+. clear
+
+. use Socrates_assignment_dataset.dta
+
+. 
+. //******************
+. // Q1: Summarise patterns of missing data in the PANSS measure over time
+. //******************
+.         
+.         *Summarise missingness
+.         misstable summarize panss0 panss1 panss3 panss9 panss18
+                                                               Obs<.
+                                                +------------------------------
+               |                                | Unique
+      Variable |     Obs=.     Obs>.     Obs<.  | values        Min         Max
+  -------------+--------------------------------+------------------------------
+        panss1 |        73                 236  |     71         36         133
+        panss3 |        91                 218  |     65         18         119
+        panss9 |       110                 199  |     65         26         129
+       panss18 |        85                 224  |     70         31         115
+  -----------------------------------------------------------------------------
+
+.         
+.         *Summarise missing patterns 
+.         misstable patterns panss0 panss1 panss3 panss9 panss18
+
+   Missing-value patterns
+     (1 means complete)
+
+              |   Pattern
+    Percent   |  1  2  3  4
+  ------------+-------------
+       46%    |  1  1  1  1
+              |
+       11     |  0  0  0  0
+        6     |  1  1  0  1
+        6     |  1  1  1  0
+        6     |  0  1  1  1
+        6     |  1  0  1  0
+        5     |  1  0  0  0
+        3     |  1  0  1  1
+        3     |  1  1  0  0
+        2     |  0  1  0  0
+        2     |  0  1  0  1
+        1     |  0  0  1  0
+       <1     |  0  1  1  0
+       <1     |  0  0  1  1
+       <1     |  1  0  0  1
+  ------------+-------------
+      100%    |
+
+  Variables are  (1) panss1  (2) panss18  (3) panss3  (4) panss9
+
+.         
+.         
+. //******************
+. // Q2: Summarise binary outcome PANSS_remis over time by intervention/control
+. //******************    
+. 
+.         *Summarise binary outcome across time
+.         tabstat panss0remis panss1remis panss3remis panss9remis panss18remis, ///
+>     by(interven) stat(n sum mean) columns(variables)
+
+Summary statistics: N, Sum, Mean
+Group variable: interven (Intervention)
+
+    interven |  panss0~s  p~1remis  panss3~s  panss9~s  p~8remis
+-------------+--------------------------------------------------
+     Control |       103        76        63        57        70
+             |        17        45        40        39        43
+             |  .1650485  .5921053  .6349206  .6842105  .6142857
+-------------+--------------------------------------------------
+Intervention |       206       160       155       142       154
+             |        28       101       107       106       114
+             |  .1359223    .63125  .6903226  .7464789  .7402597
+-------------+--------------------------------------------------
+       Total |       309       236       218       199       224
+             |        45       146       147       145       157
+             |  .1456311  .6186441  .6743119  .7286432  .7008929
+----------------------------------------------------------------
+
+.         
+.         
+. //******************
+. // Q3: Summarise mean 
+. //******************
+. 
+.         *Summarise the Panss score across time
+.         tabstat panss0 panss1 panss3 panss9 panss18, by(interven) statistics(n, mean) columns(variables)
+
+Summary statistics: N, Mean
+Group variable: interven (Intervention)
+
+    interven |    panss0    panss1    panss3    panss9   panss18
+-------------+--------------------------------------------------
+     Control |       103        76        63        57        70
+             |  86.96117  68.68421  64.38095  64.45614      66.4
+-------------+--------------------------------------------------
+Intervention |       206       160       155       142       154
+             |  88.59223  66.88125  61.09677  60.12676  60.17532
+-------------+--------------------------------------------------
+       Total |       309       236       218       199       224
+             |  88.04854  67.46186  62.04587  61.36683  62.12054
+----------------------------------------------------------------
+
+.         
+.         *Change into long format
+.                 *first, rename the baseline variables
+.                 rename panss0 baseline
+
+.                 rename panss0remis baseline_remis
+
+.                 rename panss3 panss2
+
+.                 rename panss9 panss3
+
+.                 rename panss18 panss4
+
+.                 rename panss3remis panss2remis
+
+.                 rename panss9remis panss3remis
+
+.                 rename panss18remis panss4remis
+
+.                 
+.                 *reshape the dataset
+.                 reshape long panss panss@remis, i(idnumber) j(time)
+(j = 1 2 3 4)
+
+Data                               Wide   ->   Long
+-----------------------------------------------------------------------------
+Number of observations              309   ->   1,236       
+Number of variables                  21   ->   16          
+j variable (4 values)                     ->   time
+xij variables:
+               panss1 panss2 ... panss4   ->   panss
+panss1remis panss2remis ... panss4remis   ->   panssremis
+-----------------------------------------------------------------------------
+
+.                 
+.                 *recode the data into continuous 
+.                 gen month=time
+
+.                 recode month (1=1) (2=3) (3=9) (4=18)
+(927 changes made to month)
+
+. 
+.                 *save this data
+.                 save Socrates_long.dta, replace
+file Socrates_long.dta saved
+
+.         
+.         *Graph it
+.         preserve
+
+.                 collapse (mean) SALmean=panss (sd) SALsd=panss (count) SALcount=panss, by(month interven)
+
+.                 gen upper=SALmean+1.96*(1/sqrt(SALcount))*SALsd
+
+.                 gen lower=SALmean-1.96*(1/sqrt(SALcount))*SALsd
+
+.                 gen time1=month-0.02
+
+.                 gen time2=month+0.02
+
+.                 twoway (connected SALmean time1 if interven==0, mlabel(SALmean)) (connected SALmean time2 if interven==1, mlabel(SALmean)) (rcap lowe
+> r upper time1 if interven==0, blcolor(black)) (rcap lower upper time2 if interven==1, blcolor(red)), legend(order(1 "Control" 2 "Intervention")) /*
+>                 */xlab(1 3 9 18) title("Mean PANSS over Time")
+
+.         restore
+
+.         
+. //******************
+. // Q4: Building Mixed Effect Model
+. //******************    
+. 
+.                 *check encoded variables
+.                 codebook interven sex episode substmis
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+interven                                                                                                                                   Intervention
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                  Type: Numeric (float)
+                 Label: Intervention
+
+                 Range: [0,1]                         Units: 1
+         Unique values: 2                         Missing .: 0/1,236
+
+            Tabulation: Freq.   Numeric  Label
+                          412         0  Control
+                          824         1  Intervention
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+sex                                                                                                                                                 sex
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                  Type: Numeric (float)
+                 Label: sex
+
+                 Range: [1,2]                         Units: 1
+         Unique values: 2                         Missing .: 0/1,236
+
+            Tabulation: Freq.   Numeric  Label
+                          864         1  male
+                          372         2  female
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+episode                                                                                                                                admissionepisode
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                  Type: Numeric (float)
+                 Label: episode
+
+                 Range: [1,2]                         Units: 1
+         Unique values: 2                         Missing .: 0/1,236
+
+            Tabulation: Freq.   Numeric  Label
+                        1,028         1  1st
+                          208         2  2nd
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+substmis                                                                                                                               substance misuse
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                  Type: Numeric (float)
+                 Label: substmis
+
+                 Range: [1,8]                         Units: 1
+         Unique values: 5                         Missing .: 12/1,236
+
+            Tabulation: Freq.   Numeric  Label
+                          244         1  occasional
+                          148         2  weekly
+                          180         3  daily
+                          212         7  unknown
+                          440         8  none
+                           12         .  
+
+.         
+.         *--------------------------- model building --------------------------------------------------*
+. 
+.         *Build Random Intercept Model
+.         mixed panss i.interven##c.month baseline || idnumber:, mle
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -3605.9306  
+Iteration 1:  Log likelihood = -3605.9306  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                          Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     = 128.46
+Log likelihood = -3605.9306                          Prob > chi2      = 0.0000
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |  -2.584548   2.001715    -1.29   0.197    -6.507836    1.338741
+           month |  -.0882737   .1131317    -0.78   0.435    -.3100077    .1334604
+                 |
+interven#c.month |
+   Intervention  |  -.1981917   .1357505    -1.46   0.144    -.4642577    .0678744
+                 |
+        baseline |   .5014717   .0483718    10.37   0.000     .4066646    .5962788
+           _cons |   23.22491   4.567013     5.09   0.000     14.27373    32.17609
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Identity           |
+                  var(_cons) |   126.5249   15.27496      99.86491     160.302
+-----------------------------+------------------------------------------------
+               var(Residual) |   145.4869   8.354596      130.0001    162.8187
+------------------------------------------------------------------------------
+LR test vs. linear model: chibar2(01) = 189.64        Prob >= chibar2 = 0.0000
+
+.         *calculate ICC
+.         estat icc
+
+Residual intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .4651448   .0355198      .3966418    .5349884
+------------------------------------------------------------------------------
+
+.                 *save result
+.                 estimates store model1
+
+.         
+.         *Build Random Slope Model
+.         mixed panss i.interven##c.month baseline || idnumber:month, cov(unstr) mle
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -3600.5435  
+Iteration 1:  Log likelihood = -3600.3007  
+Iteration 2:  Log likelihood = -3600.3001  
+Iteration 3:  Log likelihood = -3600.3001  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                          Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     = 126.17
+Log likelihood = -3600.3001                          Prob > chi2      = 0.0000
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |  -2.421661   2.094721    -1.16   0.248    -6.527239    1.683918
+           month |  -.0828936   .1255517    -0.66   0.509    -.3289705    .1631832
+                 |
+interven#c.month |
+   Intervention  |  -.2096087   .1509912    -1.39   0.165     -.505546    .0863287
+                 |
+        baseline |   .5023367   .0483962    10.38   0.000     .4074819    .5971915
+           _cons |   23.04643   4.595735     5.01   0.000     14.03895     32.0539
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .3594161   .1194842      .1873373    .6895578
+                  var(_cons) |   162.6356   23.01172      123.2471    214.6121
+            cov(month,_cons) |  -3.376946   1.330103       -5.9839   -.7699914
+-----------------------------+------------------------------------------------
+               var(Residual) |   123.9886   8.941779      107.6453    142.8133
+------------------------------------------------------------------------------
+LR test vs. linear model: chi2(3) = 200.91                Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         *calculate ICC
+.         estat icc
+
+Conditional intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .5674174   .0432044      .4815918    .6493788
+------------------------------------------------------------------------------
+Note: ICC is conditional on zero values of random-effects covariates.
+
+.                 *store result
+.                 estimates store model2
+
+.         
+.         *--------------------------- likelihood testing between 2 models --------------------------------------------------*
+.         *is random slope better than random intercept? 
+.         lrtest model1 model2
+
+Likelihood-ratio test
+Assumption: model1 nested within model2
+
+ LR chi2(2) =  11.26
+Prob > chi2 = 0.0036
+
+Note: The reported degrees of freedom assumes the null hypothesis is not on the boundary of the parameter space. If this is not true, then the
+      reported test is conservative.
+
+.         
+.         *--------------------------- Visualising Random Slope --------------------------------------------------*
+.         *can we visually confirm if the random slope is much different from random intercept?
+.         predict pred_rslope if e(sample), fitted
+(359 missing values generated)
+
+.         sort idnumber month
+
+.         twoway (line pred_rslope month, connect(ascending)), by(interven) xlab(1 3 9 18)
+
+.         
+.         *-------------------------- Assessing Model Assumptions ----------------------------------------------------------------*
+.         
+.         *Is effect of time on panss non-linear
+.         gen month2 = month*month
+
+.         mixed panss i.interven##c.month baseline month2 || idnumber:month, cov(unstr) mle
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -3595.4712  
+Iteration 1:  Log likelihood = -3595.2709  
+Iteration 2:  Log likelihood = -3595.2707  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                          Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(5)     = 136.78
+Log likelihood = -3595.2707                          Prob > chi2      = 0.0000
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |  -2.312654   2.095991    -1.10   0.270    -6.420721    1.795413
+           month |  -.9020545   .2858123    -3.16   0.002    -1.462236   -.3418727
+                 |
+interven#c.month |
+   Intervention  |  -.2110307   .1510596    -1.40   0.162    -.5071021    .0850407
+                 |
+        baseline |   .4999422   .0483201    10.35   0.000     .4052365    .5946479
+          month2 |   .0424125   .0132914     3.19   0.001     .0163619    .0684631
+           _cons |   25.03651   4.631517     5.41   0.000      15.9589    34.11411
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .3799826   .1191691      .2055002    .7026115
+                  var(_cons) |   165.0705   23.03089      125.5766    216.9854
+            cov(month,_cons) |  -3.591524   1.331863     -6.201928   -.9811207
+-----------------------------+------------------------------------------------
+               var(Residual) |   120.9542   8.733819      104.9923    139.3427
+------------------------------------------------------------------------------
+LR test vs. linear model: chi2(3) = 205.35                Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         
+.         *Assumption of residual distribution across 2 levels
+.         mixed panss i.interven##c.month month2 baseline || idnumber:month, cov(unstr) mle
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -3595.4712  
+Iteration 1:  Log likelihood = -3595.2709  
+Iteration 2:  Log likelihood = -3595.2707  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                          Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(5)     = 136.78
+Log likelihood = -3595.2707                          Prob > chi2      = 0.0000
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |  -2.312654   2.095991    -1.10   0.270    -6.420721    1.795413
+           month |  -.9020545   .2858123    -3.16   0.002    -1.462236   -.3418727
+                 |
+interven#c.month |
+   Intervention  |  -.2110307   .1510596    -1.40   0.162    -.5071021    .0850407
+                 |
+          month2 |   .0424125   .0132914     3.19   0.001     .0163619    .0684631
+        baseline |   .4999422   .0483201    10.35   0.000     .4052365    .5946479
+           _cons |   25.03651   4.631517     5.41   0.000      15.9589    34.11411
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .3799826   .1191691      .2055002    .7026115
+                  var(_cons) |   165.0705   23.03089      125.5766    216.9854
+            cov(month,_cons) |  -3.591524   1.331863     -6.201928   -.9811207
+-----------------------------+------------------------------------------------
+               var(Residual) |   120.9542   8.733819      104.9923    139.3427
+------------------------------------------------------------------------------
+LR test vs. linear model: chi2(3) = 205.35                Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.                 
+.                 *residual distribution for level 1 (each patient)
+.                 predict residual, residual
+(359 missing values generated)
+
+.                 graph box residual, ytitle("Distribution of Residuals") title("Overall Level 1 Residual")
+
+.                 
+.                 *checking if within each patinet, residual distribution for each month
+.                 graph box residual, over(month) title("Residual over time")
+
+. 
+.                 *checking residual distribution for each treatment
+.                 graph box residual, by(interven) title("Residual by Treatment")
+
+.                 
+.                 *intercept/slope distribution for level 2
+.                 predict r_slope r_intercept, reffects
+(140 missing values generated)
+(140 missing values generated)
+
+.                 graph box r_slope if month==3, ytitle("Distribution of Random Slope") title("Random Slope Distribution")
+
+.                 graph box r_intercept if month==3, ytitle("Distribution of Random Intercept") title("Random Intercept Distribution")
+
+.                 
+.                 *checking for homoscedacity at level 1 residuals 
+.                 predict pred_rintercept if e(sample), fitted
+(359 missing values generated)
+
+.                 scatter residual pred_rintercept, title("Residual - Fitted Value Plot")
+
+.                 
+.                 
+. 
+.         
+.         *--------------------------- estimating the result --------------------------------------------------*
+.         
+.         *for the final model, center the time point to month 18
+.         gen cent_month_18=month-18
+
+.         gen cent_month_18_sq = cent_month_18*cent_month_18
+
+.         
+.         *this is the final model that is chosen
+.         mixed panss i.interven##c.cent_month_18 cent_month_18_sq baseline || idnumber:month, cov(unstr) mle vce(robust)
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log pseudolikelihood = -3595.4712  
+Iteration 1:  Log pseudolikelihood = -3595.2709  
+Iteration 2:  Log pseudolikelihood = -3595.2707  
+
+Computing standard errors ...
+
+Mixed-effects regression                             Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(5)     = 157.69
+Log pseudolikelihood = -3595.2707                    Prob > chi2      = 0.0000
+
+                                         (Std. err. adjusted for 274 clusters in idnumber)
+------------------------------------------------------------------------------------------
+                         |               Robust
+                   panss | Coefficient  std. err.      z    P>|z|     [95% conf. interval]
+-------------------------+----------------------------------------------------------------
+                interven |
+           Intervention  |  -6.111207   2.295682    -2.66   0.008    -10.61066   -1.611752
+           cent_month_18 |   .6247948   .2398265     2.61   0.009     .1547435    1.094846
+                         |
+interven#c.cent_month_18 |
+           Intervention  |  -.2110307    .152893    -1.38   0.168    -.5106956    .0886341
+                         |
+        cent_month_18_sq |   .0424125    .013519     3.14   0.002     .0159157    .0689092
+                baseline |   .4999422   .0450824    11.09   0.000     .4115823    .5883021
+                   _cons |   22.54117   4.382526     5.14   0.000     13.95157    31.13076
+------------------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+                             |               Robust           
+  Random-effects parameters  |   Estimate   std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .3799826   .1606476      .1659189    .8702247
+                  var(_cons) |   165.0705    24.1661      123.8953    219.9299
+            cov(month,_cons) |  -3.591524    1.64233     -6.810433   -.3726155
+-----------------------------+------------------------------------------------
+               var(Residual) |   120.9542   16.16541      93.08046    157.1749
+------------------------------------------------------------------------------
+
+.         estat icc
+
+Conditional intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .5771198   .0575538      .4622599    .6842063
+------------------------------------------------------------------------------
+Note: ICC is conditional on zero values of random-effects covariates.
+
+. 
+.         
+.         *--------------------------- graphical respresentation --------------------------------------------------*
+. 
+.         mixed panss i.interven##c.month month2 baseline || idnumber:month, cov(unstr) mle
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -3595.4712  
+Iteration 1:  Log likelihood = -3595.2709  
+Iteration 2:  Log likelihood = -3595.2707  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                          Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+                                                     Obs per group:
+                                                                  min =      1
+                                                                  avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(5)     = 136.78
+Log likelihood = -3595.2707                          Prob > chi2      = 0.0000
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |  -2.312654   2.095991    -1.10   0.270    -6.420721    1.795413
+           month |  -.9020545   .2858123    -3.16   0.002    -1.462236   -.3418727
+                 |
+interven#c.month |
+   Intervention  |  -.2110307   .1510596    -1.40   0.162    -.5071021    .0850407
+                 |
+          month2 |   .0424125   .0132914     3.19   0.001     .0163619    .0684631
+        baseline |   .4999422   .0483201    10.35   0.000     .4052365    .5946479
+           _cons |   25.03651   4.631517     5.41   0.000      15.9589    34.11411
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .3799826   .1191691      .2055002    .7026115
+                  var(_cons) |   165.0705   23.03089      125.5766    216.9854
+            cov(month,_cons) |  -3.591524   1.331863     -6.201928   -.9811207
+-----------------------------+------------------------------------------------
+               var(Residual) |   120.9542   8.733819      104.9923    139.3427
+------------------------------------------------------------------------------
+LR test vs. linear model: chi2(3) = 205.35                Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         
+.         margins interven, at(month=(1 3 9 18))
+
+Predictive margins                                         Number of obs = 877
+
+Expression: Linear prediction, fixed portion, predict()
+1._at: month =  1
+2._at: month =  3
+3._at: month =  9
+4._at: month = 18
+
+---------------------------------------------------------------------------------
+                |            Delta-method
+                |     Margin   std. err.      z    P>|z|     [95% conf. interval]
+----------------+----------------------------------------------------------------
+   _at#interven |
+     1#Control  |   72.55125   2.361699    30.72   0.000      67.9224    77.18009
+1#Intervention  |   70.02757   2.053947    34.09   0.000      66.0019    74.05323
+     2#Control  |   70.74714    1.93499    36.56   0.000     66.95463    74.53965
+2#Intervention  |   67.80139   1.598664    42.41   0.000     64.66807    70.93472
+     3#Control  |   65.33481   1.471371    44.40   0.000     62.45098    68.21865
+3#Intervention  |   61.12288   1.037219    58.93   0.000     59.08997    63.15579
+     4#Control  |   57.21632   3.289988    17.39   0.000     50.76806    63.66458
+4#Intervention  |   51.10512   2.953819    17.30   0.000     45.31574    56.89449
+---------------------------------------------------------------------------------
+
+.         
+.         marginsplot, title("Predicted PANSS Trajectories by Group") ytitle("Predicted PANSS Score") xtitle("Month")
+
+Variables that uniquely identify margins: month interven
+
+.         
+. 
+. //******************
+. // Q5: Building Logistic Mixed Effect Model
+. //******************    
+.         
+.         *build the random intercept model 
+.         melogit panssremis interven##c.month month2 baseline_remis || idnumber:, intpoints(30) or
+
+Fitting fixed-effects model:
+
+Iteration 0:  Log likelihood = -531.81061  
+Iteration 1:  Log likelihood = -530.73741  
+Iteration 2:  Log likelihood = -530.73612  
+Iteration 3:  Log likelihood = -530.73612  
+
+Refining starting values:
+
+Grid node 0:  Log likelihood = -483.71154
+
+Fitting full model:
+
+Iteration 0:  Log likelihood = -483.71154  
+Iteration 1:  Log likelihood = -460.38056  
+Iteration 2:  Log likelihood = -457.41496  
+Iteration 3:  Log likelihood = -457.20983  
+Iteration 4:  Log likelihood = -457.20876  
+Iteration 5:  Log likelihood = -457.20876  
+
+Mixed-effects logistic regression               Number of obs     =        877
+Group variable: idnumber                        Number of groups  =        274
+
+                                                Obs per group:
+                                                              min =          1
+                                                              avg =        3.2
+                                                              max =          4
+
+Integration method: mvaghermite                 Integration pts.  =         30
+
+                                                Wald chi2(5)      =      25.50
+Log likelihood = -457.20876                     Prob > chi2       =     0.0001
+----------------------------------------------------------------------------------
+      panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |    1.46743   .6877716     0.82   0.413     .5856077    3.677123
+           month |   1.161319   .0874408     1.99   0.047     1.001984    1.345991
+                 |
+interven#c.month |
+   Intervention  |   1.033513   .0333857     1.02   0.308     .9701066    1.101064
+                 |
+          month2 |   .9932457    .003617    -1.86   0.063     .9861817     1.00036
+  baseline_remis |   14.20711    9.96383     3.78   0.000     3.593644    56.16637
+           _cons |   1.162234   .4857782     0.36   0.719     .5122915    2.636755
+-----------------+----------------------------------------------------------------
+idnumber         |
+       var(_cons)|   5.944703   1.362728                        3.7932    9.316536
+----------------------------------------------------------------------------------
+Note: Estimates are transformed only in the first equation to odds ratios.
+Note: _cons estimates baseline odds (conditional on zero random effects).
+LR test vs. logistic model: chibar2(01) = 147.05      Prob >= chibar2 = 0.0000
+
+.         estat icc
+
+Residual intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .6437443    .052572      .5355307     .739032
+------------------------------------------------------------------------------
+
+.                 *save result
+.                 estimates store model3
+
+.         
+.         *build the random slope model
+.         melogit panssremis interven##c.month month2 baseline_remis || idnumber:month, intpoints(30) or
+
+Fitting fixed-effects model:
+
+Iteration 0:  Log likelihood = -531.81061  
+Iteration 1:  Log likelihood = -530.73741  
+Iteration 2:  Log likelihood = -530.73612  
+Iteration 3:  Log likelihood = -530.73612  
+
+Refining starting values:
+
+Grid node 0:  Log likelihood = -474.93355
+
+Fitting full model:
+
+Iteration 0:  Log likelihood = -474.93355  (not concave)
+Iteration 1:  Log likelihood = -465.30879  
+Iteration 2:  Log likelihood =  -457.4451  
+Iteration 3:  Log likelihood = -448.30787  
+Iteration 4:  Log likelihood =  -446.7617  
+Iteration 5:  Log likelihood = -446.68101  
+Iteration 6:  Log likelihood = -446.68055  
+Iteration 7:  Log likelihood = -446.68055  
+
+Mixed-effects logistic regression               Number of obs     =        877
+Group variable: idnumber                        Number of groups  =        274
+
+                                                Obs per group:
+                                                              min =          1
+                                                              avg =        3.2
+                                                              max =          4
+
+Integration method: mvaghermite                 Integration pts.  =         30
+
+                                                Wald chi2(5)      =      23.11
+Log likelihood = -446.68055                     Prob > chi2       =     0.0003
+----------------------------------------------------------------------------------
+      panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |   1.216432   .6220903     0.38   0.702     .4464558    3.314341
+           month |   1.143205   .1223786     1.25   0.211     .9268384    1.410081
+                 |
+interven#c.month |
+   Intervention  |   1.126768    .095717     1.41   0.160     .9539516    1.330891
+                 |
+          month2 |   .9977426   .0049524    -0.46   0.649     .9880831    1.007496
+  baseline_remis |   19.84119   16.89353     3.51   0.000     3.739582    105.2719
+           _cons |   1.272562   .5775747     0.53   0.595     .5228127    3.097503
+-----------------+----------------------------------------------------------------
+idnumber         |
+       var(month)|   .1402944   .0833624                      .0437784    .4495943
+       var(_cons)|   6.238402   2.295963                      3.032492    12.83356
+----------------------------------------------------------------------------------
+Note: Estimates are transformed only in the first equation to odds ratios.
+Note: _cons estimates baseline odds (conditional on zero random effects).
+LR test vs. logistic model: chi2(2) = 168.11              Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         estat icc
+
+Conditional intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .6547256   .0831985      .4796456    .7959573
+------------------------------------------------------------------------------
+Note: ICC is conditional on zero values of random-effects covariates.
+
+.                 *save result
+.                 estimates store model4
+
+.                 
+.         *likelihood ratio test 
+.         lrtest model3 model4
+
+Likelihood-ratio test
+Assumption: model3 nested within model4
+
+ LR chi2(1) =  21.06
+Prob > chi2 = 0.0000
+
+Note: The reported degrees of freedom assumes the null hypothesis is not on the boundary of the parameter space. If this is not true, then the
+      reported test is conservative.
+
+.                 
+.         *final model + estimating the result
+.         *centre time to month 9 
+.         gen cent_month_9=month-9
+
+.         gen cent_month_9_sq=cent_month_9*cent_month_9
+
+. 
+.         *final model result
+.         melogit panssremis interven##c.cent_month_9 cent_month_9_sq baseline_remis || idnumber:month, intpoints(30) or
+
+Fitting fixed-effects model:
+
+Iteration 0:  Log likelihood = -531.81061  
+Iteration 1:  Log likelihood = -530.73741  
+Iteration 2:  Log likelihood = -530.73612  
+Iteration 3:  Log likelihood = -530.73612  
+
+Refining starting values:
+
+Grid node 0:  Log likelihood = -474.93355
+
+Fitting full model:
+
+Iteration 0:  Log likelihood = -474.93355  (not concave)
+Iteration 1:  Log likelihood = -466.08719  
+Iteration 2:  Log likelihood = -457.97804  
+Iteration 3:  Log likelihood = -448.37478  
+Iteration 4:  Log likelihood = -446.82853  
+Iteration 5:  Log likelihood = -446.68292  
+Iteration 6:  Log likelihood = -446.68055  
+Iteration 7:  Log likelihood = -446.68055  
+
+Mixed-effects logistic regression               Number of obs     =        877
+Group variable: idnumber                        Number of groups  =        274
+
+                                                Obs per group:
+                                                              min =          1
+                                                              avg =        3.2
+                                                              max =          4
+
+Integration method: mvaghermite                 Integration pts.  =         30
+
+                                                Wald chi2(5)      =      23.11
+Log likelihood = -446.68055                     Prob > chi2       =     0.0003
+-----------------------------------------------------------------------------------------
+             panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+------------------------+----------------------------------------------------------------
+               interven |
+          Intervention  |   3.561214    2.63885     1.71   0.087     .8334125    15.21725
+           cent_month_9 |   1.097633    .077738     1.32   0.188      .955371    1.261078
+                        |
+interven#c.cent_month_9 |
+          Intervention  |   1.126768    .095717     1.41   0.160     .9539516    1.330891
+                        |
+        cent_month_9_sq |   .9977426   .0049524    -0.46   0.649     .9880831    1.007496
+         baseline_remis |   19.84119   16.89353     3.51   0.000     3.739582    105.2719
+                  _cons |   3.534219   2.288972     1.95   0.051     .9931254    12.57716
+------------------------+----------------------------------------------------------------
+idnumber                |
+              var(month)|   .1402942   .0833622                      .0437784    .4495935
+              var(_cons)|   6.238402   2.295963                      3.032493    12.83356
+-----------------------------------------------------------------------------------------
+Note: Estimates are transformed only in the first equation to odds ratios.
+Note: _cons estimates baseline odds (conditional on zero random effects).
+LR test vs. logistic model: chi2(2) = 168.11              Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         estat icc
+
+Conditional intraclass correlation
+
+------------------------------------------------------------------------------
+                       Level |        ICC   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+                    idnumber |   .6547256   .0831984      .4796456    .7959572
+------------------------------------------------------------------------------
+Note: ICC is conditional on zero values of random-effects covariates.
+
+.         
+.         *Checking Assumptions: Distribution of Level 2 randome intercepts + slopes
+.         *intercept/slope distribution for level 2
+.         predict logis_r_slope logis_r_intercept, reffects
+(calculating posterior means of random effects)
+(using 30 quadrature points)
+
+.         
+.         graph box logis_r_slope if month==3, ytitle("Distribution of Random Slope") title("Random Slope Distribution")
+
+.         graph box logis_r_intercept if month==3, ytitle("Distribution of Random Intercept") title("Random Intercept Distribution")
+
+.         
+.         
+.         *Graphical Display
+.         melogit panssremis interven##c.month baseline_remis || idnumber:month, intpoints(30) or
+
+Fitting fixed-effects model:
+
+Iteration 0:  Log likelihood = -533.40087  
+Iteration 1:  Log likelihood = -532.29062  
+Iteration 2:  Log likelihood = -532.28943  
+Iteration 3:  Log likelihood = -532.28943  
+
+Refining starting values:
+
+Grid node 0:  Log likelihood =  -475.3413
+
+Fitting full model:
+
+Iteration 0:  Log likelihood =  -475.3413  (not concave)
+Iteration 1:  Log likelihood = -465.71613  
+Iteration 2:  Log likelihood = -463.08393  
+Iteration 3:  Log likelihood = -448.64057  
+Iteration 4:  Log likelihood = -446.96006  
+Iteration 5:  Log likelihood = -446.78693  
+Iteration 6:  Log likelihood = -446.78284  
+Iteration 7:  Log likelihood = -446.78283  
+
+Mixed-effects logistic regression               Number of obs     =        877
+Group variable: idnumber                        Number of groups  =        274
+
+                                                Obs per group:
+                                                              min =          1
+                                                              avg =        3.2
+                                                              max =          4
+
+Integration method: mvaghermite                 Integration pts.  =         30
+
+                                                Wald chi2(4)      =      22.60
+Log likelihood = -446.78283                     Prob > chi2       =     0.0002
+----------------------------------------------------------------------------------
+      panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |   1.204648   .6121922     0.37   0.714     .4449245    3.261623
+           month |   1.102588   .0802523     1.34   0.180      .956001    1.271653
+                 |
+interven#c.month |
+   Intervention  |   1.132326   .0982717     1.43   0.152     .9552079    1.342286
+                 |
+  baseline_remis |   19.49438   16.53924     3.50   0.000     3.696078      102.82
+           _cons |   1.359614   .5815075     0.72   0.473     .5879717    3.143945
+-----------------+----------------------------------------------------------------
+idnumber         |
+       var(month)|   .1520045   .0846518                      .0510293    .4527863
+       var(_cons)|   6.081417   2.255756                       2.93949    12.58165
+----------------------------------------------------------------------------------
+Note: Estimates are transformed only in the first equation to odds ratios.
+Note: _cons estimates baseline odds (conditional on zero random effects).
+LR test vs. logistic model: chi2(2) = 171.01              Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+. 
+.         margins interven, at(month=(1 3 9 18)) 
+
+Predictive margins                                         Number of obs = 877
+Model VCE: OIM
+
+Expression: Marginal predicted mean, predict()
+1._at: month =  1
+2._at: month =  3
+3._at: month =  9
+4._at: month = 18
+
+---------------------------------------------------------------------------------
+                |            Delta-method
+                |     Margin   std. err.      z    P>|z|     [95% conf. interval]
+----------------+----------------------------------------------------------------
+   _at#interven |
+     1#Control  |   .5903394   .0485386    12.16   0.000     .4952056    .6854733
+1#Intervention  |   .6280228    .033013    19.02   0.000     .5633184    .6927271
+     2#Control  |   .6082589   .0447055    13.61   0.000     .5206377    .6958802
+2#Intervention  |   .6706019   .0299114    22.42   0.000     .6119767     .729227
+     3#Control  |   .6264133   .0471616    13.28   0.000     .5339782    .7188485
+3#Intervention  |   .7252105   .0297824    24.35   0.000     .6668381    .7835829
+     4#Control  |   .6229173   .0546446    11.40   0.000     .5158159    .7300187
+4#Intervention  |   .7348444   .0339992    21.61   0.000     .6682073    .8014815
+---------------------------------------------------------------------------------
+
+.         marginsplot, ytitle("Predicted Probability of Remission") xtitle("Month") ///
+>         legend(label(1 "Control") label(2 "Intervention")) title("Remission Trajectories")
+
+Variables that uniquely identify margins: month interven
+
+.         
+. //******************
+. // Q6: Estimating using GEE
+. //******************    
+. 
+.         * fit using exchangeable covariance structure
+.         xtset idnumber month
+
+Panel variable: idnumber (strongly balanced)
+ Time variable: month, 1 to 18, but with gaps
+         Delta: 1 unit
+
+.         xtgee panssremis interven c.month month2 baseline_remis, family(binomial) link(logit) corr(exchangeable) eform
+
+Iteration 1:  Tolerance = .03842357
+Iteration 2:  Tolerance = .00090332
+Iteration 3:  Tolerance = 4.626e-06
+Iteration 4:  Tolerance = 2.755e-08
+
+GEE population-averaged model                        Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+Family: Binomial                                     Obs per group:  
+Link:   Logit                                                     min =      1
+Correlation: exchangeable                                         avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     =  24.23
+Scale parameter = 1                                  Prob > chi2      = 0.0001
+
+--------------------------------------------------------------------------------
+    panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+---------------+----------------------------------------------------------------
+      interven |   1.415286   .3090698     1.59   0.112     .9224847    2.171348
+         month |   1.098501   .0434186     2.38   0.017     1.016614    1.186983
+        month2 |   .9962806   .0019964    -1.86   0.063     .9923755    1.000201
+baseline_remis |   4.643624    2.00746     3.55   0.000     1.990117    10.83516
+         _cons |   .9854921   .2041969    -0.07   0.944      .656571    1.479192
+--------------------------------------------------------------------------------
+Note: _cons estimates baseline odds (conditional on zero random effects).
+
+.         
+.                 * using robust SEs
+.                 xtgee panssremis interven c.month month2 baseline_remis, family(binomial) link(logit) corr(exchangeable) eform robust
+
+Iteration 1:  Tolerance = .03842357
+Iteration 2:  Tolerance = .00090332
+Iteration 3:  Tolerance = 4.626e-06
+Iteration 4:  Tolerance = 2.755e-08
+
+GEE population-averaged model                        Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+Family: Binomial                                     Obs per group:  
+Link:   Logit                                                     min =      1
+Correlation: exchangeable                                         avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     =  26.10
+Scale parameter = 1                                  Prob > chi2      = 0.0000
+
+                                 (Std. err. adjusted for clustering on idnumber)
+--------------------------------------------------------------------------------
+               |               Robust
+    panssremis | Odds ratio   std. err.      z    P>|z|     [95% conf. interval]
+---------------+----------------------------------------------------------------
+      interven |   1.415286   .3130194     1.57   0.116     .9174529    2.183257
+         month |   1.098501   .0403449     2.56   0.011     1.022205    1.180491
+        month2 |   .9962806    .001691    -2.20   0.028     .9929717    .9996005
+baseline_remis |   4.643624   1.872477     3.81   0.000     2.106792     10.2351
+         _cons |   .9854921   .2052238    -0.07   0.944     .6552314    1.482216
+--------------------------------------------------------------------------------
+Note: _cons estimates baseline odds (conditional on zero random effects).
+
+.         
+.                 * the correlation matrix
+.                 xtcorr
+
+Estimated within-idnumber correlation matrix R:
+
+        c1      c2      c3      c4
+r1  1.0000
+r2  0.4238  1.0000
+r3  0.4238  0.4238  1.0000
+r4  0.4238  0.4238  0.4238  1.0000
+
+.                 
+.         * try using unstructured covariance structure
+.         xtgee panssremis interven c.month month2 baseline_remis, family(binomial) link(logit) corr(unstructured) eform
+
+Iteration 1:  Tolerance = .05268076
+Iteration 2:  Tolerance = .00156488
+Iteration 3:  Tolerance = .0000296
+Iteration 4:  Tolerance = 7.628e-07
+
+GEE population-averaged model                        Number of obs    =    877
+Group and time vars: idnumber month                  Number of groups =    274
+Family: Binomial                                     Obs per group:  
+Link:   Logit                                                     min =      1
+Correlation: unstructured                                         avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     =  21.05
+Scale parameter = 1                                  Prob > chi2      = 0.0003
+
+--------------------------------------------------------------------------------
+    panssremis | Odds ratio   Std. err.      z    P>|z|     [95% conf. interval]
+---------------+----------------------------------------------------------------
+      interven |   1.408698   .3053444     1.58   0.114     .9211161    2.154375
+         month |   1.085003   .0410511     2.16   0.031     1.007455     1.16852
+        month2 |   .9968282   .0017595    -1.80   0.072     .9933856    1.000283
+baseline_remis |   4.898011   2.138105     3.64   0.000     2.081847    11.52367
+         _cons |   1.014951   .2113034     0.07   0.943     .6748893    1.526361
+--------------------------------------------------------------------------------
+Note: _cons estimates baseline odds (conditional on zero random effects).
+
+. 
+.                 * using robust SEs 
+.                 xtgee panssremis interven c.month month2 baseline_remis, family(binomial) link(logit) corr(unstructured) eform robust
+
+Iteration 1:  Tolerance = .05268076
+Iteration 2:  Tolerance = .00156488
+Iteration 3:  Tolerance = .0000296
+Iteration 4:  Tolerance = 7.628e-07
+
+GEE population-averaged model                        Number of obs    =    877
+Group and time vars: idnumber month                  Number of groups =    274
+Family: Binomial                                     Obs per group:  
+Link:   Logit                                                     min =      1
+Correlation: unstructured                                         avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     =  25.23
+Scale parameter = 1                                  Prob > chi2      = 0.0000
+
+                                 (Std. err. adjusted for clustering on idnumber)
+--------------------------------------------------------------------------------
+               |               Robust
+    panssremis | Odds ratio   std. err.      z    P>|z|     [95% conf. interval]
+---------------+----------------------------------------------------------------
+      interven |   1.408698   .3098576     1.56   0.119     .9153503    2.167946
+         month |   1.085003   .0391249     2.26   0.024     1.010967    1.164461
+        month2 |   .9968282   .0016379    -1.93   0.053      .993623    1.000044
+baseline_remis |   4.898011   1.997385     3.90   0.000     2.202439     10.8927
+         _cons |   1.014951   .2096215     0.07   0.943     .6770848    1.521412
+--------------------------------------------------------------------------------
+Note: _cons estimates baseline odds (conditional on zero random effects).
+
+.         
+.                 * the correlation matrix
+.                 xtcorr
+
+Estimated within-idnumber correlation matrix R:
+
+        c1      c2      c3      c4
+r1  1.0000
+r2  0.4202  1.0000
+r3  0.3567  0.3897  1.0000
+r4  0.2918  0.4402  0.6371  1.0000
+
+.                 
+.         *final model: using exchangeable covariance structure
+.         xtgee panssremis interven c.month month2 baseline_remis, family(binomial) link(logit) corr(exchangeable) eform robust
+
+Iteration 1:  Tolerance = .03842357
+Iteration 2:  Tolerance = .00090332
+Iteration 3:  Tolerance = 4.626e-06
+Iteration 4:  Tolerance = 2.755e-08
+
+GEE population-averaged model                        Number of obs    =    877
+Group variable: idnumber                             Number of groups =    274
+Family: Binomial                                     Obs per group:  
+Link:   Logit                                                     min =      1
+Correlation: exchangeable                                         avg =    3.2
+                                                                  max =      4
+                                                     Wald chi2(4)     =  26.10
+Scale parameter = 1                                  Prob > chi2      = 0.0000
+
+                                 (Std. err. adjusted for clustering on idnumber)
+--------------------------------------------------------------------------------
+               |               Robust
+    panssremis | Odds ratio   std. err.      z    P>|z|     [95% conf. interval]
+---------------+----------------------------------------------------------------
+      interven |   1.415286   .3130194     1.57   0.116     .9174529    2.183257
+         month |   1.098501   .0403449     2.56   0.011     1.022205    1.180491
+        month2 |   .9962806    .001691    -2.20   0.028     .9929717    .9996005
+baseline_remis |   4.643624   1.872477     3.81   0.000     2.106792     10.2351
+         _cons |   .9854921   .2052238    -0.07   0.944     .6552314    1.482216
+--------------------------------------------------------------------------------
+Note: _cons estimates baseline odds (conditional on zero random effects).
+
+. 
+.         xtcorr
+
+Estimated within-idnumber correlation matrix R:
+
+        c1      c2      c3      c4
+r1  1.0000
+r2  0.4238  1.0000
+r3  0.4238  0.4238  1.0000
+r4  0.4238  0.4238  0.4238  1.0000
+
+.         
+.         
+.         
+. //******************
+. // Q7: Compare models 
+. //******************
+.         
+.         
+. //******************
+. // Q8: Other Clustering Effect
+. //******************    
+. 
+.                 *check if there is cross random effect
+.                 tabulate centre therapis
+
+           |                       therapist
+    centre |         1          2          3          4          5 |     Total
+-----------+-------------------------------------------------------+----------
+         1 |       148        132          0          0          0 |       280 
+         2 |         0          0        140        140          0 |       280 
+         3 |         0          0          0          0        216 |       216 
+-----------+-------------------------------------------------------+----------
+     Total |       148        132        140        140        216 |       776 
+
+. 
+.                 *check if any therapis is assigned to control 
+.                 tabulate interven therapis
+
+             |                       therapist
+Intervention |         1          2          3          4          5 |     Total
+-------------+-------------------------------------------------------+----------
+     Control |         4          0          0          0          0 |         4 
+Intervention |       144        132        140        140        216 |       772 
+-------------+-------------------------------------------------------+----------
+       Total |       148        132        140        140        216 |       776 
+
+.                 
+.                 *Building the model
+.                 mixed panss i.interven##c.month month2 || centre: || therapis:interven, nocons || idnumber:month, cov(unstr) mle
+note: 1.interven omitted because of collinearity.
+note: 1.interven#c.month omitted because of collinearity.
+
+Performing EM optimization ...
+
+Performing gradient-based optimization: 
+Iteration 0:  Log likelihood = -2429.0023  
+Iteration 1:  Log likelihood = -2428.6189  
+Iteration 2:  Log likelihood = -2428.6183  
+Iteration 3:  Log likelihood = -2428.6183  
+
+Computing standard errors ...
+
+Mixed-effects ML regression                             Number of obs =    592
+
+        Grouping information
+        -------------------------------------------------------------
+                        |     No. of       Observations per group
+         Group variable |     groups    Minimum    Average    Maximum
+        ----------------+--------------------------------------------
+                 centre |          3        188      197.3        203
+               therapis |          5         87      118.4        203
+               idnumber |        177          1        3.3          4
+        -------------------------------------------------------------
+
+                                                        Wald chi2(2)  =  19.76
+Log likelihood = -2428.6183                             Prob > chi2   = 0.0001
+
+----------------------------------------------------------------------------------
+           panss | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-----------------+----------------------------------------------------------------
+        interven |
+   Intervention  |          0  (omitted)
+           month |  -1.197079   .3376084    -3.55   0.000     -1.85878    -.535379
+                 |
+interven#c.month |
+   Intervention  |          0  (omitted)
+                 |
+          month2 |   .0468975   .0169048     2.77   0.006     .0137647    .0800304
+           _cons |    66.7694   5.468933    12.21   0.000     56.05049    77.48831
+----------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
+-----------------------------+------------------------------------------------
+centre: Identity             |
+                  var(_cons) |   68.28978   72.15153      8.610318     541.617
+-----------------------------+------------------------------------------------
+therapis: Identity           |
+               var(interven) |   24.39233    28.8064      2.410001     246.882
+-----------------------------+------------------------------------------------
+idnumber: Unstructured       |
+                  var(month) |   .2454695   .1437917      .0778715    .7737781
+                  var(_cons) |    125.692   25.59641      84.32682    187.3483
+            cov(month,_cons) |  -2.641447    1.55445     -5.688112    .4052189
+-----------------------------+------------------------------------------------
+               var(Residual) |   136.0726   11.81538      114.7783    161.3176
+------------------------------------------------------------------------------
+LR test vs. linear model: chi2(5) = 265.83                Prob > chi2 = 0.0000
+
+Note: LR test is conservative and provided only for reference.
+
+.         
+. //******************
+. // Q9: Survival Analysis
+. //******************            
+. clear
+
+. use "/Users/jeffreyfang/Desktop/ASMHI/Multi-level and Longitudinal Modelling/Assessment/Socrates_assignment_dataset.dta"
+
+. 
+. 
+. *-------------------------- Formatting the Dataset ----------------------------------------------------------------*    
+.         
+.         *First, see how many non-monotonic data will be dropped
+.         misstable patterns panss0 panss1 panss3 panss9 panss18
+
+   Missing-value patterns
+     (1 means complete)
+
+              |   Pattern
+    Percent   |  1  2  3  4
+  ------------+-------------
+       46%    |  1  1  1  1
+              |
+       11     |  0  0  0  0
+        6     |  1  1  0  1
+        6     |  1  1  1  0
+        6     |  0  1  1  1
+        6     |  1  0  1  0
+        5     |  1  0  0  0
+        3     |  1  0  1  1
+        3     |  1  1  0  0
+        2     |  0  1  0  0
+        2     |  0  1  0  1
+        1     |  0  0  1  0
+       <1     |  0  1  1  0
+       <1     |  0  0  1  1
+       <1     |  1  0  0  1
+  ------------+-------------
+      100%    |
+
+  Variables are  (1) panss1  (2) panss18  (3) panss3  (4) panss9
+
+. 
+.         *Create a variable that flag non-monotonic missingness
+.                 * 1. Create a baseline flag
+.                 gen intermittent = 0
+
+. 
+.                 * 2. Flag if panss1 is missing, but they came back for 3, 9, or 18 months
+.                 replace intermittent = 1 if missing(panss1) & (!missing(panss3) | !missing(panss9) | !missing(panss18))
+(38 real changes made)
+
+. 
+.                 * 3. Flag if panss3 is missing, but they came back for 9 or 18 months
+.                 replace intermittent = 1 if missing(panss3) & (!missing(panss9) | !missing(panss18))
+(29 real changes made)
+
+. 
+.                 * 4. Flag if panss9 is missing, but they came back for 18 months
+.                 replace intermittent = 1 if missing(panss9) & (!missing(panss18))
+(20 real changes made)
+
+.         
+.         *Select only the data with full data or monotonic missingness
+.                 * Keep only the monotonic participants
+.                 keep if intermittent == 0
+(87 observations deleted)
+
+. 
+.                 * Drop the flag since you no longer need it
+.                 drop intermittent
+
+.         
+.                 *Check only monotonic missing data + full data is included
+.                 misstable patterns panss0 panss1 panss3 panss9 panss18
+
+   Missing-value patterns
+     (1 means complete)
+
+              |   Pattern
+    Percent   |  1  2  3  4
+  ------------+-------------
+       64%    |  1  1  1  1
+              |
+       16     |  0  0  0  0
+        8     |  1  1  0  0
+        7     |  1  0  0  0
+        5     |  1  1  1  0
+  ------------+-------------
+      100%    |
+
+  Variables are  (1) panss1  (2) panss3  (3) panss9  (4) panss18
+
+.         
+.         *Create a variable that is time-to-drop out
+.                 * 1. Initialize the new variable with missing values
+.                 gen time_to_dropout = .
+(222 missing values generated)
+
+. 
+.                 * 2. If panss1 (6 weeks) is missing, they dropped out at 1.5 months
+.                 replace time_to_dropout = 1.5 if missing(panss1)
+(35 real changes made)
+
+.         
+.                 * 3. If panss3 is missing but they were there for panss1, dropout time is 3
+.                 replace time_to_dropout = 3 if missing(panss3) & !missing(panss1)
+(16 real changes made)
+
+. 
+.                 * 4. If panss9 is missing but they were there for panss3, dropout time is 9
+.                 replace time_to_dropout = 9 if missing(panss9) & !missing(panss3)
+(18 real changes made)
+
+. 
+.                 * 5. If panss18 is missing but they were there for panss9, dropout time is 18
+.                 replace time_to_dropout = 18 if missing(panss18) & !missing(panss9)
+(10 real changes made)
+
+.         
+.                 * 6. Handle the Completers: If panss18 is NOT missing, they stayed the whole time
+.                 replace time_to_dropout = 18 if !missing(panss18)
+(143 real changes made)
+
+.                 
+.         *Create the censoring variable
+.                 gen dropout_event = .
+(222 missing values generated)
+
+. 
+.                 * Code as 1 (Event) if dropout happened
+.                 replace dropout_event = 1 if missing(panss18)
+(79 real changes made)
+
+. 
+.                 * Code as 0 (Censored/Completed) if all data is collected
+.                 replace dropout_event = 0 if !missing(panss18)
+(143 real changes made)
+
+.                 
+. *-------------------------- Plotting the Graph ----------------------------------------------------------------*        
+.         
+.         *setting the survival dataset
+.         stset time_to_dropout, failure(dropout_event) id(idnumber)
+
+Survival-time data settings
+
+           ID variable: idnumber
+         Failure event: dropout_event!=0 & dropout_event<.
+Observed time interval: (time_to_dropout[_n-1], time_to_dropout]
+     Exit on or before: failure
+
+--------------------------------------------------------------------------
+        222  total observations
+          0  exclusions
+--------------------------------------------------------------------------
+        222  observations remaining, representing
+        222  subjects
+         79  failures in single-failure-per-subject data
+    3,016.5  total analysis time at risk and under observation
+                                                At risk from t =         0
+                                     Earliest observed entry t =         0
+                                          Last observed exit t =        18
+
+.         
+.         *Plotting the KMC
+.         sts graph, ytitle(probability of survival) xlab(1 3 9 18) ci by(interven) 
+
+        Failure _d: dropout_event
+  Analysis time _t: time_to_dropout
+       ID variable: idnumber
+
+.         
+.         *Carrying out Log-Rank Test
+.         sts test interven, logrank
+
+        Failure _d: dropout_event
+  Analysis time _t: time_to_dropout
+       ID variable: idnumber
+
+Equality of survivor functions
+Log-rank test
+
+             |  Observed       Expected
+interven     |    events         events
+-------------+-------------------------
+     Control |        30          22.07
+Intervention |        49          56.93
+-------------+-------------------------
+       Total |        79          79.00
+
+                       chi2(1) =   4.48
+                       Pr>chi2 = 0.0343
+
+.         
+. 
+. //******************
+. // Q10: Joint Analysis
+. //******************            
+.         
+.         *convert the data with only monotonic missingness into long form data
+.         *this time, include baseline as time point 0
+.                 rename panss3 panss2
+
+.                 rename panss9 panss3
+
+.                 rename panss18 panss4
+
+.                 rename panss3remis panss2remis
+
+.                 rename panss9remis panss3remis
+
+.                 rename panss18remis panss4remis
+
+.                 
+.                 *reshape the dataset
+.                 reshape long panss panss@remis, i(idnumber) j(time)
+(j = 0 1 2 3 4)
+
+Data                               Wide   ->   Long
+-----------------------------------------------------------------------------
+Number of observations              222   ->   1,110       
+Number of variables                  27   ->   20          
+j variable (5 values)                     ->   time
+xij variables:
+               panss0 panss1 ... panss4   ->   panss
+panss0remis panss1remis ... panss4remis   ->   panssremis
+-----------------------------------------------------------------------------
+
+.                 
+.                 *recode the data into continuous 
+.                 gen month=time
+
+.                 recode month (0=0) (1=1) (2=3) (3=9) (4=18)
+(666 changes made to month)
+
+.         
+.         *then, create the start/stop column for each row
+.         *Create the correct format for stjm models
+.         drop if panss==.
+(234 observations deleted)
+
+.         
+.         bys idnumber: gen start = month
+
+.         bys idnumber: gen stop = start[_n+1]
+(222 missing values generated)
+
+.         gen event = 0
+
+.         bys idnumber: replace stop = time_to_dropout if _n==_N
+(222 real changes made)
+
+.         bys idnumber: replace event = dropout_event if _n==_N
+(79 real changes made)
+
+.         
+.         save Socrates_joint.dta, replace
+file Socrates_joint.dta saved
+
+. 
+.         *building the model 
+.         stset stop, enter(start) failure(event=1) id(idnumber)
+
+Survival-time data settings
+
+           ID variable: idnumber
+         Failure event: event==1
+Observed time interval: (stop[_n-1], stop]
+     Enter on or after: time start
+     Exit on or before: failure
+
+--------------------------------------------------------------------------
+        876  total observations
+        286  multiple records at same instant               PROBABLE ERROR
+             (stop[_n-1]==stop)
+--------------------------------------------------------------------------
+        590  observations remaining, representing
+        222  subjects
+         79  failures in single-failure-per-subject data
+    1,729.5  total analysis time at risk and under observation
+                                                At risk from t =         0
+                                     Earliest observed entry t =         0
+                                          Last observed exit t =        18
+
+.         
+.         gen interven_month = interven * month
+
+.         
+.         stjm panss interven, panel(idnumber) ffp(1) timeinteraction(interven) survm(w) survcov(interven) intassociation nocurrent gh(10)
+-> gen double _time_1 = X^(1)
+-> gen double _time_1_interven = interven * _time_1
+(where X = _t0)
+
+Obtaining initial values:
+
+Fitting full model:
+
+-> Conducting adaptive Gauss-Hermite quadrature
+
+Iteration 0:  Log likelihood = -3074.2867  (not concave)
+Iteration 1:  Log likelihood = -2864.9622  
+Iteration 2:  Log likelihood = -2859.5296  
+Iteration 3:  Log likelihood = -2859.4425  
+Iteration 4:  Log likelihood = -2859.4423  
+
+Joint model estimates                            Number of obs.     =      590
+Panel variable: idnumber                         Number of panels   =      222
+                                                 Number of failures =       79
+
+Log-likelihood = -2859.4423
+
+------------------------------------------------------------------------------
+             | Coefficient  Std. err.      z    P>|z|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+Longitudinal |
+     _time_1 |  -4.201692   .7413092    -5.67   0.000    -5.654632   -2.748753
+_time_1_in~n |  -2.029995   .8897695    -2.28   0.023    -3.773912    -.286079
+    interven |   1.793772   2.489909     0.72   0.471    -3.086361    6.673904
+       _cons |   79.36427   2.091296    37.95   0.000     75.26541    83.46314
+-------------+----------------------------------------------------------------
+Survival     |
+   assoc:int |
+       _cons |   .0259622   .0127309     2.04   0.041     .0010101    .0509144
+   ln_lambda |
+    interven |  -.4092889   .2383159    -1.72   0.086    -.8763794    .0578016
+       _cons |  -5.040811   1.093254    -4.61   0.000    -7.183549   -2.898073
+    ln_gamma |
+       _cons |   .0567105   .1015023     0.56   0.576    -.1422303    .2556513
+------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+  Random effects Parameters  |   Estimate   Std. Err.     [95% Conf. Interval]
+-----------------------------+------------------------------------------------
+idnumber: Independent        |
+                   sd(_cons) |   11.61896   .9689013      9.867016    13.68197
+-----------------------------+------------------------------------------------
+                sd(Residual) |   15.09478   .5524475      14.04993    16.21734
+------------------------------------------------------------------------------
+
+ Longitudinal submodel: Linear mixed effects model
+     Survival submodel: Weibull proportional hazards model
+    Integration method: Adaptive Gauss-Hermite quadrature using 10 nodes
+     Cumulative hazard: Gauss-Kronrod quadrature using 15 nodes
+
+. 
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+.         
+. log close
+      name:  <unnamed>
+       log:  /Users/jeffreyfang/Desktop/ASMHI/Multi-level and Longitudinal Modelling/Assessment/Assignment_clean.log
+  log type:  text
+ closed on:  17 Apr 2026, 14:05:45
+-------------------------------------------------------------------------------------------------------------------------------------------------------
